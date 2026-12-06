@@ -27,3 +27,33 @@ output "nat_gateway_public_ips" {
   description = "Public IP addresses assigned to development NAT gateways."
   value       = module.vpc.nat_gateway_public_ips
 }
+
+output "cluster_name" {
+  description = "Name of the development EKS cluster."
+  value       = module.eks.cluster_name
+}
+
+output "cluster_endpoint" {
+  description = "Kubernetes API endpoint."
+  value       = module.eks.cluster_endpoint
+}
+
+output "configure_kubectl" {
+  description = "Command that adds the cluster to your kubeconfig."
+  value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${module.eks.cluster_name}"
+}
+
+output "ecr_registry" {
+  description = "ECR registry host. Set as the ECR_REGISTRY repository variable in GitHub."
+  value       = "${module.ecr.registry_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
+}
+
+output "ecr_repository_urls" {
+  description = "ECR repository URL per service."
+  value       = module.ecr.repository_urls
+}
+
+output "ci_image_publisher_role_arn" {
+  description = "Set as the AWS_IMAGE_PUBLISHER_ROLE_ARN repository variable in GitHub."
+  value       = module.iam.ci_image_publisher_role_arn
+}

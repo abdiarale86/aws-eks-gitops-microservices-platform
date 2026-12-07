@@ -9,7 +9,7 @@ locals {
   )
 }
 
-resource "aws_ecr_repository" "this" {
+resource "aws_ecr_repository" "this" { # nosemgrep: aws-ecr-mutable-image-tags -- IMMUTABLE_WITH_EXCLUSION is immutable; only cosign sha256-* tags are excluded
   #checkov:skip=CKV_AWS_51:False positive. Tags are immutable (IMMUTABLE_WITH_EXCLUSION); only cosign's sha256-* signature tags are excluded.
   #checkov:skip=CKV_AWS_136:AES256 (AWS owned key) is sufficient for public application images; a customer managed key adds cost without changing who can read them.
   for_each = var.repository_names

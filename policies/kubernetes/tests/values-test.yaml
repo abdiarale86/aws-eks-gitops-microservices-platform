@@ -1,0 +1,3 @@
+imageRegistry: 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique
+signature:
+  subjectRegExp: '^https://github\.com/abdiarale86/aws-eks-gitops-microservices-platform/\.github/workflows/(build|mirror)\.yml@refs/heads/main$'

@@ -1,0 +1,18 @@
+# Used by CI (helm lint / template + kubeconform) only.
+global:
+  imageRegistry: 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique
+x-digest: &d sha256:0000000000000000000000000000000000000000000000000000000000000000
+services:
+  frontend: { image: { digest: *d } }
+  adservice: { image: { digest: *d } }
+  cartservice: { image: { digest: *d } }
+  checkoutservice: { image: { digest: *d } }
+  currencyservice: { image: { digest: *d } }
+  emailservice: { image: { digest: *d } }
+  paymentservice: { image: { digest: *d } }
+  productcatalogservice: { image: { digest: *d } }
+  recommendationservice: { image: { digest: *d } }
+  shippingservice: { image: { digest: *d } }
+redis: { image: { digest: *d } }
+loadgenerator: { enabled: true, image: { digest: *d } }
+ingress: { host: shop.example.com, certificateArn: "arn:aws:acm:ca-central-1:123456789012:certificate/00000000-0000-0000-0000-000000000000" }

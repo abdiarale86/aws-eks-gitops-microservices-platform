@@ -325,6 +325,11 @@ resource "aws_eks_addon" "pre_node" {
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
 
+  # The VPC CNI only enforces Kubernetes NetworkPolicies when this is on.
+  configuration_values = each.key == "vpc-cni" ? jsonencode({
+    enableNetworkPolicy = "true"
+  }) : null
+
   tags = local.common_tags
 }
 

@@ -1,0 +1,12 @@
+apiVersion: v2
+name: online-boutique
+description: Hardened Helm chart for Google's Online Boutique microservices demo, built for a signed-image, GitOps-managed EKS platform.
+type: application
+version: 1.0.0
+appVersion: "0.10.x"
+home: https://github.com/abdiarale86/aws-eks-gitops-microservices-platform
+sources:
+  - https://github.com/GoogleCloudPlatform/microservices-demo
+maintainers:
+  - name: Abdi Arale
+    url: https://abdiarale.com

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: platform-policies
+description: Kyverno admission policies for the Online Boutique namespace. Supply-chain verification (signature + SBOM), registry restriction and pod hardening.
+type: application
+version: 1.0.0

@@ -1,0 +1,66 @@
+{{- if .Values.networkPolicies.enabled }}
+# Default deny: no pod in the namespace accepts traffic unless a policy below
+# allows it. Each service then admits only the services that actually call it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $svc.callers }}
+        - podSelector:
+            matchLabels:
+              app: {{ . }}
+        {{- end }}
+        {{- if $svc.allowFromIngress }}
+        - ipBlock:
+            cidr: {{ $.Values.networkPolicies.ingressSourceCidr }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $svc.port }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-redis-cart
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: redis-cart
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range .Values.redis.callers }}
+        - podSelector:
+            matchLabels:
+              app: {{ . }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.redis.port }}
+{{- end }}

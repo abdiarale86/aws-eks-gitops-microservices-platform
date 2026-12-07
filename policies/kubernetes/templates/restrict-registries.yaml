@@ -1,0 +1,58 @@
+{{- $registry := required "imageRegistry is required" .Values.imageRegistry -}}
+apiVersion: policies.kyverno.io/v1beta1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict image registries
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Containers may only use images from the project's ECR registry.
+      Third-party images (like redis) are mirrored and signed by CI first.
+spec:
+  {{- include "policies.actions" . | nindent 2 }}
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    {{- include "policies.namespaceSelector" . | nindent 4 }}
+  {{- include "policies.autogen" . | nindent 2 }}
+  variables:
+    {{- include "policies.allContainersVar" . | nindent 4 }}
+  validations:
+    - expression: >-
+        variables.allContainers.all(c, c.image.startsWith('{{ $registry }}/'))
+      message: "Images must come from {{ $registry }}/. Mirror third-party images through CI."
+---
+apiVersion: policies.kyverno.io/v1beta1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow the latest tag
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      Images must be pinned to a git SHA tag or a digest. ":latest" changes
+      underneath you, so what was tested is not what runs.
+spec:
+  {{- include "policies.actions" . | nindent 2 }}
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    {{- include "policies.namespaceSelector" . | nindent 4 }}
+  {{- include "policies.autogen" . | nindent 2 }}
+  variables:
+    {{- include "policies.allContainersVar" . | nindent 4 }}
+  validations:
+    - expression: >-
+        variables.allContainers.all(c,
+          c.image.contains('@sha256:') ||
+          (c.image.split('/')[size(c.image.split('/')) - 1].contains(':') && !c.image.endsWith(':latest')))
+      message: "Images must use a git SHA tag or a digest. :latest (or no tag) is not allowed."

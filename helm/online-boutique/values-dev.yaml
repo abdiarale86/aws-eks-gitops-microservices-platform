@@ -1,0 +1,37 @@
+# Dev overrides. Image digests below are updated by the Build workflow after
+# each image is built, scanned, signed and given an SBOM. Do not edit them by hand.
+global:
+  imageRegistry: 831547053304.dkr.ecr.ca-central-1.amazonaws.com/online-boutique
+
+networkPolicies:
+  ingressSourceCidr: 10.10.0.0/16
+
+loadgenerator:
+  enabled: true
+  users: 5
+  image: { digest: "" }
+
+services:
+  frontend:
+    image: { digest: "" }
+  adservice:
+    image: { digest: "" }
+  cartservice:
+    image: { digest: "" }
+  checkoutservice:
+    image: { digest: "" }
+  currencyservice:
+    image: { digest: "" }
+  emailservice:
+    image: { digest: "" }
+  paymentservice:
+    image: { digest: "" }
+  productcatalogservice:
+    image: { digest: "" }
+  recommendationservice:
+    image: { digest: "" }
+  shippingservice:
+    image: { digest: "" }
+
+redis:
+  image: { digest: "" }

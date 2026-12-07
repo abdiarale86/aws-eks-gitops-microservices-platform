@@ -1,0 +1,5 @@
+# Chart: metrics-server 3.14.0. Feeds CPU metrics to the frontend HPA.
+replicas: 1
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 128Mi }

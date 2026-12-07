@@ -1,0 +1,4 @@
+imageRegistry: 831547053304.dkr.ecr.ca-central-1.amazonaws.com/online-boutique
+signature:
+  # Build signs application images; Mirror signs third-party images (redis).
+  subjectRegExp: '^https://github\.com/abdiarale86/aws-eks-gitops-microservices-platform/\.github/workflows/(build|mirror)\.yml@refs/heads/main$'

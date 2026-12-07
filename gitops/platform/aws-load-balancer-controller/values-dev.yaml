@@ -1,0 +1,19 @@
+# Chart: eks/aws-load-balancer-controller 3.6.3
+# AWS permissions come from EKS Pod Identity (infrastructure/modules/eks-addons).
+clusterName: gitops-dev-eks
+region: ca-central-1
+
+# Pods cannot reach instance metadata (IMDSv2 hop limit 1), so the controller
+# finds the VPC by its Name tag instead of asking IMDS.
+vpcTags:
+  Name: aws-eks-gitops-microservices-platform-dev-vpc
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+replicaCount: 2
+
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 256Mi }

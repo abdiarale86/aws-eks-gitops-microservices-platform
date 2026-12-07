@@ -1,0 +1,24 @@
+# Chart: kyverno 3.10.0 (Kyverno v1.20.0)
+# Single replicas keep the dev cluster small. Use 3 admission controller
+# replicas in production: if Kyverno is down, failurePolicy: Fail blocks pods
+# in the protected namespaces.
+admissionController:
+  replicas: 1
+  # Name must match the EKS Pod Identity association (read-only ECR access
+  # for signature and SBOM verification).
+  rbac:
+    serviceAccount:
+      name: kyverno-admission-controller
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 512Mi }
+  serviceMonitor:
+    enabled: true
+
+backgroundController:
+  replicas: 1
+reportsController:
+  replicas: 1
+cleanupController:
+  replicas: 1

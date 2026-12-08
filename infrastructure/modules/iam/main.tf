@@ -73,7 +73,7 @@ data "aws_iam_policy_document" "ci_assume_role" {
 }
 
 resource "aws_iam_role" "ci_image_publisher" {
-  name                 = "${local.name_prefix}-github-image-publisher"
+  name                 = "${local.name_prefix}-ci-publisher"
   description          = "Assumed by GitHub Actions on ${var.github_repository}@${var.github_branch} to push, sign and attest images in ECR."
   assume_role_policy   = data.aws_iam_policy_document.ci_assume_role.json
   max_session_duration = 3600
@@ -81,7 +81,7 @@ resource "aws_iam_role" "ci_image_publisher" {
   tags = merge(
     local.common_tags,
     {
-      Name = "${local.name_prefix}-github-image-publisher"
+      Name = "${local.name_prefix}-ci-publisher"
     }
   )
 }

@@ -14,8 +14,13 @@ variable "environment" {
 }
 
 variable "cluster_name" {
-  description = "Name of the EKS cluster the add-ons run in."
+  description = "Name of the EKS cluster the add-ons run in. Also prefixes the IAM role names, so keep it short."
   type        = string
+
+  validation {
+    condition     = length(var.cluster_name) <= 30
+    error_message = "cluster_name must be 30 characters or fewer so derived IAM role names stay within AWS's 64-character limit."
+  }
 }
 
 variable "kubernetes_version" {

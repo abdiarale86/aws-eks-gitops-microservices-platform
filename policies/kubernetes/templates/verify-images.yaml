@@ -1,0 +1,63 @@
+{{- $registry := required "imageRegistry is required" .Values.imageRegistry -}}
+{{- $subject := required "signature.subjectRegExp is required" .Values.signature.subjectRegExp -}}
+apiVersion: policies.kyverno.io/v1beta1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signatures
+  annotations:
+    policies.kyverno.io/title: Verify image signatures and SBOMs
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Every image must be signed with Sigstore keyless signing by this
+      repository's GitHub Actions workflows on main, and carry a CycloneDX
+      SBOM attestation from the same identity. Tags are replaced with the
+      verified digest, so what was checked is exactly what runs.
+spec:
+  failurePolicy: Fail
+  {{- include "policies.actions" . | nindent 2 }}
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    {{- include "policies.namespaceSelector" . | nindent 4 }}
+  {{- include "policies.autogen" . | nindent 2 }}
+  matchImageReferences:
+    - glob: "{{ $registry }}/*"
+  # Kyverno logs in to ECR with its EKS Pod Identity role (read-only).
+  credentials:
+    providers: [amazon]
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: {{ .Values.signature.issuer | quote }}
+              subjectRegExp: {{ $subject | squote }}
+        ctlog:
+          url: {{ .Values.signature.rekorUrl }}
+  {{- if .Values.signature.requireSbom }}
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://cyclonedx.org/bom
+  {{- end }}
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.ci])).all(e, e > 0)
+      message: >-
+        Image is not signed by this repository's CI. Only images built and
+        signed by the Build or Mirror workflow on main may run.
+    {{- if .Values.signature.requireSbom }}
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors.ci])).all(e, e > 0)
+      message: Image has no CycloneDX SBOM attestation signed by this repository's CI.
+    {{- end }}

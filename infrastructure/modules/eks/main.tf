@@ -97,6 +97,7 @@ resource "aws_cloudwatch_log_group" "cluster" {
 ################################################################################
 
 resource "aws_eks_cluster" "this" {
+  #checkov:skip=CKV_AWS_38:public_access_cidrs is required, and the preconditions below reject an empty list and 0.0.0.0/0. Checkov cannot see tfvars in CI.
   #checkov:skip=CKV_AWS_39:The public endpoint is restricted to public_access_cidrs (enforced by preconditions below). A private-only endpoint would need a VPN or bastion.
   name     = var.cluster_name
   version  = var.kubernetes_version
@@ -324,6 +325,11 @@ resource "aws_eks_addon" "pre_node" {
   addon_version               = data.aws_eks_addon_version.this[each.key].version
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
+
+  # The VPC CNI only enforces Kubernetes NetworkPolicies when this is on.
+  configuration_values = each.key == "vpc-cni" ? jsonencode({
+    enableNetworkPolicy = "true"
+  }) : null
 
   tags = local.common_tags
 }

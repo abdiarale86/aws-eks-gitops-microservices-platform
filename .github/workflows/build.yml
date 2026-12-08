@@ -1,0 +1,174 @@
+name: Build
+
+# Builds every Online Boutique service whose source changed, then for each:
+# scan → push to ECR → SBOM → keyless signature + attestation → verify.
+# Finally the new digests are committed to values-dev.yaml for Argo CD.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - ".github/workflows/build.yml"
+      - ".github/actions/sign-and-attest/**"
+  workflow_dispatch:
+    inputs:
+      services:
+        description: Space-separated services to build, or "all"
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: ca-central-1
+  ALL_SERVICES: >-
+    adservice cartservice checkoutservice currencyservice emailservice
+    frontend loadgenerator paymentservice productcatalogservice
+    recommendationservice shippingservice
+
+jobs:
+  plan:
+    name: Pick services
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.pick.outputs.services }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - id: pick
+        env:
+          INPUT: ${{ github.event.inputs.services }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$INPUT" = "all" ]; then selected="$ALL_SERVICES"; else selected="$INPUT"; fi
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+               || git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -q '^.github/'; then
+            selected="$ALL_SERVICES"
+          else
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- src | cut -d/ -f2 | sort -u)
+            selected=""
+            for svc in $changed; do
+              case " $ALL_SERVICES " in *" $svc "*) selected="$selected $svc" ;; esac
+            done
+          fi
+          for svc in $selected; do
+            case " $ALL_SERVICES " in *" $svc "*) ;; *) echo "::error::unknown service '$svc'"; exit 1 ;; esac
+          done
+          # shellcheck disable=SC2086 # intentional: split the space-separated list
+          json=$(printf '%s\n' $selected | jq -R . | jq -cs 'map(select(length > 0))')
+          echo "services=$json" >> "$GITHUB_OUTPUT"
+          echo "Building: ${selected:-nothing}" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: ${{ matrix.service }}
+    needs: plan
+    if: needs.plan.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC login + Sigstore keyless signing
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.plan.outputs.services) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Resolve build context
+        id: ctx
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          case "$SERVICE" in
+            cartservice) echo "dir=src/cartservice/src" >> "$GITHUB_OUTPUT" ;;
+            *)           echo "dir=src/$SERVICE" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (not pushed yet)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.ctx.outputs.dir }}
+          platforms: linux/amd64
+          load: true
+          tags: local/${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Vulnerability scan (block fixable CRITICAL)
+        env:
+          IMAGE: local/${{ matrix.service }}:${{ github.sha }}
+        run: |
+          scripts/ci/install-tool.sh trivy
+          trivy image --no-progress --exit-code 0 --severity HIGH,CRITICAL "$IMAGE"
+          trivy image --no-progress --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE"
+
+      - name: AWS login (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_IMAGE_PUBLISHER_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+
+      - name: Push to ECR
+        id: push
+        env:
+          SOURCE: local/${{ matrix.service }}:${{ github.sha }}
+          TARGET: ${{ steps.ecr.outputs.registry }}/online-boutique/${{ matrix.service }}:${{ github.sha }}
+        run: |
+          docker tag "$SOURCE" "$TARGET"
+          docker push "$TARGET"
+          ref=$(docker inspect --format '{{ index .RepoDigests 0 }}' "$TARGET")
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "digest=${ref#*@}" >> "$GITHUB_OUTPUT"
+
+      - name: SBOM, sign, attest, verify
+        uses: ./.github/actions/sign-and-attest
+        with:
+          image: ${{ steps.push.outputs.ref }}
+
+      - name: Record digest
+        env:
+          SERVICE: ${{ matrix.service }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p digests
+          printf '%s' "$DIGEST" > "digests/$SERVICE"
+          echo "| $SERVICE | \`$DIGEST\` |" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.service }}
+          path: digests/${{ matrix.service }}
+          retention-days: 7
+
+  promote:
+    name: Release to dev
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit new digests to main
+    concurrency:
+      group: promote-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Commit digests for Argo CD
+        run: scripts/ci/promote.sh digests

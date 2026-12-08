@@ -1,0 +1,60 @@
+{{- if .Values.loadgenerator.enabled }}
+{{- with .Values.loadgenerator }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: loadgenerator
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" $ | nindent 4 }}
+    app: loadgenerator
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgenerator
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" $ | nindent 4 }}
+    app: loadgenerator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgenerator
+  template:
+    metadata:
+      labels:
+        {{- include "ob.labels" $ | nindent 8 }}
+        app: loadgenerator
+    spec:
+      serviceAccountName: loadgenerator
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 5
+      restartPolicy: Always
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: main
+          image: {{ include "ob.image" (dict "root" $ "name" "loadgenerator" "image" .image) }}
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          env:
+            - name: FRONTEND_ADDR
+              value: "frontend:{{ $.Values.services.frontend.servicePort }}"
+            - name: USERS
+              value: {{ .users | quote }}
+            - name: RATE
+              value: {{ .rate | quote }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}
+{{- end }}

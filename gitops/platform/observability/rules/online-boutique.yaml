@@ -1,0 +1,49 @@
+# Alerts specific to this platform. kube-prometheus-stack already ships the
+# generic ones (KubePodCrashLooping, KubeDeploymentReplicasMismatch, ...).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: online-boutique
+  namespace: monitoring
+spec:
+  groups:
+    - name: online-boutique.availability
+      rules:
+        - alert: OnlineBoutiqueFrontendDown
+          expr: kube_deployment_status_replicas_available{namespace="online-boutique", deployment="frontend"} < 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: The storefront has no available frontend pods.
+            description: Customers cannot reach the shop. Check `kubectl -n online-boutique describe deploy frontend` and recent Argo CD syncs.
+        - alert: OnlineBoutiqueServiceDegraded
+          expr: |
+            kube_deployment_status_replicas_available{namespace="online-boutique"}
+              < kube_deployment_spec_replicas{namespace="online-boutique"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.deployment }} is running below its desired replica count."
+            description: A pod may be failing readiness, stuck Pending, or rejected at admission by Kyverno.
+        - alert: OnlineBoutiqueFrontendAtMaxReplicas
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace="online-boutique", horizontalpodautoscaler="frontend"}
+              >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="online-boutique", horizontalpodautoscaler="frontend"}
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The frontend autoscaler is pinned at its maximum.
+            description: Traffic is above what the HPA can absorb. Raise maxReplicas or check node capacity.
+    - name: platform.supply-chain
+      rules:
+        - alert: KyvernoAdmissionUnavailable
+          expr: absent(up{namespace="kyverno", job="kyverno-svc-metrics"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Kyverno's admission controller is not being scraped.
+            description: With failurePolicy Fail, new pods in online-boutique cannot be created until Kyverno is back.

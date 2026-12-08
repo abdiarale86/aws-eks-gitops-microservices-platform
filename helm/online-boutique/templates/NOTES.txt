@@ -1,0 +1,11 @@
+Online Boutique is deploying to namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+Get the public URL (the ALB takes 2–3 minutes to provision):
+
+  kubectl get ingress frontend -n {{ .Release.Namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+{{- else }}
+Port-forward the frontend:
+
+  kubectl port-forward -n {{ .Release.Namespace }} svc/frontend 8080:{{ .Values.services.frontend.servicePort }}
+{{- end }}

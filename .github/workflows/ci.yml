@@ -1,0 +1,138 @@
+name: CI
+
+# Static checks for every change. Nothing here needs AWS credentials.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.8
+
+      - name: Format
+        run: terraform fmt -recursive -check infrastructure
+
+      - name: Validate
+        run: |
+          for dir in infrastructure/environments/dev infrastructure/bootstrap/terraform-state; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - uses: terraform-linters/setup-tflint@1cf010d3c7aef302051ccdb68c14c5dc2efa34ef # v6.3.1
+        with:
+          tflint_version: v0.65.0
+
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids rate limits downloading the AWS ruleset
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Checkov
+        run: |
+          pip install --quiet checkov==3.4.5
+          checkov --directory infrastructure --framework terraform --quiet --compact
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0 # scan the whole history, not just the latest commit
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.185.0
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Scan platform code
+        # The imported Online Boutique source (src/) is upstream code and is
+        # covered by image scanning in the Build workflow instead.
+        run: >-
+          semgrep scan --metrics=off --error
+          --config p/terraform --config p/kubernetes
+          --config p/github-actions --config p/dockerfile
+          infrastructure gitops policies helm scripts .github
+
+  kubernetes:
+    name: Kubernetes manifests and policies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v3.21.3
+
+      - name: Install kubeconform and kyverno (checksum verified)
+        run: |
+          scripts/ci/install-tool.sh kubeconform
+          scripts/ci/install-tool.sh kyverno
+
+      - name: Helm lint
+        run: |
+          helm lint helm/online-boutique -f helm/online-boutique/ci/test-values.yaml
+          helm lint helm/online-boutique -f helm/online-boutique/values.yaml -f helm/online-boutique/values-dev.yaml \
+            --set-string 'global.imageRegistry=lint.example/ob' \
+            --set-string 'services.frontend.image.tag=lint' --set-string 'services.adservice.image.tag=lint' \
+            --set-string 'services.cartservice.image.tag=lint' --set-string 'services.checkoutservice.image.tag=lint' \
+            --set-string 'services.currencyservice.image.tag=lint' --set-string 'services.emailservice.image.tag=lint' \
+            --set-string 'services.paymentservice.image.tag=lint' --set-string 'services.productcatalogservice.image.tag=lint' \
+            --set-string 'services.recommendationservice.image.tag=lint' --set-string 'services.shippingservice.image.tag=lint' \
+            --set-string 'redis.image.tag=lint' --set-string 'loadgenerator.image.tag=lint'
+          helm lint policies/kubernetes -f policies/kubernetes/values-dev.yaml
+
+      - name: Schema validation
+        run: |
+          helm template online-boutique helm/online-boutique -f helm/online-boutique/ci/test-values.yaml -n online-boutique \
+            | kubeconform -strict -summary -kubernetes-version 1.35.0
+          kubeconform -strict -summary -kubernetes-version 1.35.0 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            gitops/applications/dev/*.yaml gitops/bootstrap/root-dev.yaml \
+            gitops/platform/storage/*.yaml gitops/platform/observability/rules/*.yaml
+
+      - name: Policy tests
+        run: make policy-test
+
+  workflows:
+    name: Lint workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: actionlint
+        run: |
+          scripts/ci/install-tool.sh actionlint
+          actionlint -color

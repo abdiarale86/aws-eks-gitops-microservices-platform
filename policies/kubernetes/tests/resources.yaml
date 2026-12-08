@@ -1,0 +1,103 @@
+# Pods used by the policy tests. Only "good-pod" should be admitted.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good-pod
+  namespace: online-boutique
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique/frontend:3f2a9c1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: docker-hub-pod
+  namespace: online-boutique
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: docker.io/library/nginx:1.27
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: latest-tag-pod
+  namespace: online-boutique
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique/frontend:latest
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: root-pod
+  namespace: online-boutique
+spec:
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique/frontend:3f2a9c1
+      securityContext:
+        allowPrivilegeEscalation: true
+      resources:
+        requests: { cpu: 100m, memory: 64Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-limits-pod
+  namespace: online-boutique
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: app
+      image: 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique/frontend:3f2a9c1
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+---
+# Outside the enforced namespaces, so no policy applies.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-namespace-pod
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/nginx:latest

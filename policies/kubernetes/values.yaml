@@ -1,0 +1,17 @@
+# Namespaces the policies apply to.
+namespaces:
+  - online-boutique
+
+# Enforce blocks non-compliant pods; Audit only reports them (PolicyReports).
+failureAction: Enforce
+
+# Only images from this registry prefix may run.
+imageRegistry: ""
+
+# Keyless signing identity: the GitHub Actions workflows allowed to sign.
+signature:
+  issuer: https://token.actions.githubusercontent.com
+  subjectRegExp: ""
+  rekorUrl: https://rekor.sigstore.dev
+  # Require a CycloneDX SBOM attestation signed by the same identity.
+  requireSbom: true

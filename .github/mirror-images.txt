@@ -1,0 +1,6 @@
+# Third-party images the cluster needs. Each is copied into ECR by digest,
+# scanned, given an SBOM and signed by the Mirror workflow, so it passes the
+# same admission checks as our own images.
+#
+# <ecr repository> <source image pinned by digest>
+redis docker.io/library/redis:7.4.6-alpine@sha256:3b73847e72874be07e6657b129a94761662b79bc0f679273757d4218573b2a98

@@ -1,0 +1,214 @@
+# Default values for the Online Boutique chart.
+# Environment overrides live in values-<env>.yaml next to this file.
+
+global:
+  # ECR repository prefix, for example
+  # 123456789012.dkr.ecr.ca-central-1.amazonaws.com/online-boutique
+  imageRegistry: ""
+  imagePullPolicy: IfNotPresent
+
+# Pod and container security settings applied to every workload.
+# These match the Kyverno pod-hardening policy; loosening them gets pods
+# rejected at admission.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop: ["ALL"]
+
+# Each service: image (repository name under global.imageRegistry plus a tag
+# and/or digest set by CI), the container port, the Service port, the probe,
+# environment and resources. "callers" lists the services allowed to connect
+# to it (used to build NetworkPolicies).
+services:
+  frontend:
+    image: { name: frontend, tag: "", digest: "" }
+    replicas: 2
+    port: 8080
+    servicePort: 80
+    probe: { type: http, path: /_healthz, initialDelaySeconds: 10 }
+    callers: [loadgenerator]
+    allowFromIngress: true
+    env:
+      PORT: "8080"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      CART_SERVICE_ADDR: cartservice:7070
+      RECOMMENDATION_SERVICE_ADDR: recommendationservice:8080
+      SHIPPING_SERVICE_ADDR: shippingservice:50051
+      CHECKOUT_SERVICE_ADDR: checkoutservice:5050
+      AD_SERVICE_ADDR: adservice:9555
+      # Required by the frontend even when the assistant is not deployed.
+      SHOPPING_ASSISTANT_SERVICE_ADDR: shoppingassistantservice:80
+      ENABLE_PROFILER: "0"
+      ENV_PLATFORM: aws
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70 }
+    pdb: { enabled: true, minAvailable: 1 }
+
+  adservice:
+    image: { name: adservice, tag: "", digest: "" }
+    port: 9555
+    servicePort: 9555
+    probe: { type: grpc, initialDelaySeconds: 20 }
+    callers: [frontend]
+    env:
+      PORT: "9555"
+    resources:
+      requests: { cpu: 200m, memory: 180Mi }
+      limits: { cpu: 300m, memory: 300Mi }
+
+  cartservice:
+    image: { name: cartservice, tag: "", digest: "" }
+    port: 7070
+    servicePort: 7070
+    probe: { type: grpc, initialDelaySeconds: 15 }
+    callers: [frontend, checkoutservice]
+    env:
+      REDIS_ADDR: redis-cart:6379
+    resources:
+      requests: { cpu: 200m, memory: 64Mi }
+      limits: { cpu: 300m, memory: 128Mi }
+
+  checkoutservice:
+    image: { name: checkoutservice, tag: "", digest: "" }
+    port: 5050
+    servicePort: 5050
+    probe: { type: grpc }
+    callers: [frontend]
+    env:
+      PORT: "5050"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      SHIPPING_SERVICE_ADDR: shippingservice:50051
+      PAYMENT_SERVICE_ADDR: paymentservice:50051
+      EMAIL_SERVICE_ADDR: emailservice:5000
+      CURRENCY_SERVICE_ADDR: currencyservice:7000
+      CART_SERVICE_ADDR: cartservice:7070
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+
+  currencyservice:
+    image: { name: currencyservice, tag: "", digest: "" }
+    port: 7000
+    servicePort: 7000
+    probe: { type: grpc }
+    callers: [frontend, checkoutservice]
+    env:
+      PORT: "7000"
+      DISABLE_PROFILER: "1"
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+
+  emailservice:
+    image: { name: emailservice, tag: "", digest: "" }
+    port: 8080
+    servicePort: 5000
+    probe: { type: grpc }
+    callers: [checkoutservice]
+    env:
+      PORT: "8080"
+      DISABLE_PROFILER: "1"
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+
+  paymentservice:
+    image: { name: paymentservice, tag: "", digest: "" }
+    port: 50051
+    servicePort: 50051
+    probe: { type: grpc }
+    callers: [checkoutservice]
+    env:
+      PORT: "50051"
+      DISABLE_PROFILER: "1"
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+
+  productcatalogservice:
+    image: { name: productcatalogservice, tag: "", digest: "" }
+    port: 3550
+    servicePort: 3550
+    probe: { type: grpc }
+    callers: [frontend, checkoutservice, recommendationservice]
+    env:
+      PORT: "3550"
+      DISABLE_PROFILER: "1"
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+
+  recommendationservice:
+    image: { name: recommendationservice, tag: "", digest: "" }
+    port: 8080
+    servicePort: 8080
+    probe: { type: grpc }
+    callers: [frontend]
+    env:
+      PORT: "8080"
+      PRODUCT_CATALOG_SERVICE_ADDR: productcatalogservice:3550
+      DISABLE_PROFILER: "1"
+    resources:
+      requests: { cpu: 100m, memory: 220Mi }
+      limits: { cpu: 200m, memory: 450Mi }
+
+  shippingservice:
+    image: { name: shippingservice, tag: "", digest: "" }
+    port: 50051
+    servicePort: 50051
+    probe: { type: grpc }
+    callers: [frontend, checkoutservice]
+    env:
+      PORT: "50051"
+      DISABLE_PROFILER: "1"
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits: { cpu: 200m, memory: 128Mi }
+
+# Cart storage. The image is mirrored from Docker Hub into ECR and signed by
+# CI, so it passes the same admission checks as the application images.
+redis:
+  image: { name: redis, tag: "", digest: "" }
+  port: 6379
+  callers: [cartservice]
+  resources:
+    requests: { cpu: 70m, memory: 200Mi }
+    limits: { cpu: 125m, memory: 256Mi }
+
+# Synthetic traffic, useful for dashboards and autoscaling demos.
+loadgenerator:
+  enabled: false
+  image: { name: loadgenerator, tag: "", digest: "" }
+  users: 10
+  rate: 1
+  resources:
+    requests: { cpu: 300m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+# Public entry point through the AWS Load Balancer Controller.
+ingress:
+  enabled: true
+  className: alb
+  scheme: internet-facing
+  # Set both to serve HTTPS (ACM certificate in the same Region).
+  host: ""
+  certificateArn: ""
+
+networkPolicies:
+  enabled: true
+  # The ALB sends traffic straight to pod IPs (target-type ip), from inside
+  # the VPC. Set this to the VPC CIDR.
+  ingressSourceCidr: 10.0.0.0/8

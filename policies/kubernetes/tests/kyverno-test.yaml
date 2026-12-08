@@ -1,0 +1,20 @@
+# Run with: make policy-test   (renders the chart first, then `kyverno test`)
+# verify-image-signatures (ImageValidatingPolicy) is not covered here: it needs a live registry and
+# Rekor. It is exercised end to end by deploying an unsigned image (see docs/security.md).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: platform-policies
+policies:
+  - .rendered/policies.yaml
+resources:
+  - resources.yaml
+results:
+  - { isValidatingPolicy: true, kind: Pod, policy: restrict-image-registries, resources: [good-pod, latest-tag-pod, root-pod, no-limits-pod], result: pass }
+  - { isValidatingPolicy: true, kind: Pod, policy: restrict-image-registries, resources: [docker-hub-pod], result: fail }
+  - { isValidatingPolicy: true, kind: Pod, policy: disallow-latest-tag, resources: [good-pod, docker-hub-pod], result: pass }
+  - { isValidatingPolicy: true, kind: Pod, policy: disallow-latest-tag, resources: [latest-tag-pod], result: fail }
+  - { isValidatingPolicy: true, kind: Pod, policy: require-pod-hardening, resources: [good-pod, docker-hub-pod, latest-tag-pod], result: pass }
+  - { isValidatingPolicy: true, kind: Pod, policy: require-pod-hardening, resources: [root-pod], result: fail }
+  - { isValidatingPolicy: true, kind: Pod, policy: require-resources, resources: [good-pod, root-pod], result: pass }
+  - { isValidatingPolicy: true, kind: Pod, policy: require-resources, resources: [no-limits-pod], result: fail }

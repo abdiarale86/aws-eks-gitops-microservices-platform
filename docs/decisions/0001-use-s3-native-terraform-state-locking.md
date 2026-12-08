@@ -1,5 +1,4 @@
-cat > docs/decisions/001-use-s3-native-terraform-state-locking.md << 'EOF'
-# ADR 001: Use Amazon S3 Native Locking for Terraform State
+# ADR 0001: Use Amazon S3 Native Locking for Terraform State
 
 ## Status
 
@@ -43,3 +42,16 @@ State will be separated by S3 object keys:
 ```text
 bootstrap/terraform.tfstate
 dev/terraform.tfstate
+prod/terraform.tfstate
+```
+
+## Consequences
+
+- State survives the loss of any one machine, and every version is kept.
+- Concurrent runs are blocked by the S3 lock file, without a DynamoDB table
+  (S3 native locking, Terraform 1.10+).
+- The bucket has to exist before any configuration can use it. A new AWS
+  account is bootstrapped once with `scripts/bootstrap-state.sh`, which
+  applies with local state and then migrates that state into the bucket.
+- The bucket name includes the account ID, so backend blocks must be updated
+  when the project moves to another AWS account.

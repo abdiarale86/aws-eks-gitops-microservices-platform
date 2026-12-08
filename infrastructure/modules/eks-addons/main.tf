@@ -1,5 +1,7 @@
 locals {
-  name_prefix = "${var.project_name}-${var.environment}"
+  # IAM role names are limited to 64 characters, so these roles are named
+  # after the (short) cluster name rather than the full project name.
+  role_prefix = var.cluster_name
 
   common_tags = merge(
     var.tags,
@@ -39,7 +41,7 @@ data "aws_iam_policy_document" "pod_identity_trust" {
 ################################################################################
 
 resource "aws_iam_role" "load_balancer_controller" {
-  name               = "${local.name_prefix}-aws-load-balancer-controller"
+  name               = "${local.role_prefix}-aws-load-balancer-controller"
   assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
 
   tags = local.common_tags
@@ -67,7 +69,7 @@ resource "aws_eks_pod_identity_association" "load_balancer_controller" {
 ################################################################################
 
 resource "aws_iam_role" "ebs_csi" {
-  name               = "${local.name_prefix}-ebs-csi-driver"
+  name               = "${local.role_prefix}-ebs-csi-driver"
   assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
 
   tags = local.common_tags
@@ -109,7 +111,7 @@ resource "aws_eks_addon" "ebs_csi" {
 ################################################################################
 
 resource "aws_iam_role" "kyverno" {
-  name               = "${local.name_prefix}-kyverno-image-verification"
+  name               = "${local.role_prefix}-kyverno-image-verification"
   assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
 
   tags = local.common_tags

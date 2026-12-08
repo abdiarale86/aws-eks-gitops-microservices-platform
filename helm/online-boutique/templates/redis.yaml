@@ -1,0 +1,79 @@
+{{- with .Values.redis }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: redis-cart
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" $ | nindent 4 }}
+    app: redis-cart
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-cart
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" $ | nindent 4 }}
+    app: redis-cart
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-cart
+  template:
+    metadata:
+      labels:
+        {{- include "ob.labels" $ | nindent 8 }}
+        app: redis-cart
+    spec:
+      serviceAccountName: redis-cart
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: redis
+          image: {{ include "ob.image" (dict "root" $ "name" "redis" "image" .image) }}
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: redis
+              containerPort: {{ .port }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .port }}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: {{ .port }}
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+      volumes:
+        # Cart contents are disposable in this demo. Use a PersistentVolume
+        # (or ElastiCache) if carts must survive a pod restart.
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-cart
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ob.labels" $ | nindent 4 }}
+    app: redis-cart
+spec:
+  type: ClusterIP
+  selector:
+    app: redis-cart
+  ports:
+    - name: redis
+      port: {{ .port }}
+      targetPort: {{ .port }}
+{{- end }}

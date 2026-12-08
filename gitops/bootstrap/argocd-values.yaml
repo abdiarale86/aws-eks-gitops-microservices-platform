@@ -1,0 +1,38 @@
+# Argo CD for the dev cluster. Installed once by scripts/bootstrap-argocd.sh;
+# from then on Argo CD manages everything else from Git.
+# Chart: argo/argo-cd 10.18.2 (Argo CD v3.6.2)
+
+global:
+  domain: argocd.local
+
+configs:
+  params:
+    # TLS ends at kubectl port-forward in dev; no public Argo CD endpoint.
+    server.insecure: true
+  cm:
+    # Show Kyverno policy violations as degraded health instead of hiding them.
+    resource.exclusions: |
+      - apiGroups: ["wgpolicyk8s.io", "reports.kyverno.io"]
+        kinds: ["*"]
+        clusters: ["*"]
+    application.resourceTrackingMethod: annotation
+
+server:
+  service:
+    type: ClusterIP
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+controller:
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1Gi }
+
+repoServer:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }

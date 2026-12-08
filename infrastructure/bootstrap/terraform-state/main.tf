@@ -25,6 +25,11 @@ provider "aws" {
 }
 
 resource "aws_s3_bucket" "terraform_state" {
+  #checkov:skip=CKV2_AWS_61:Every state version is kept on purpose so any past state can be restored.
+  #checkov:skip=CKV2_AWS_62:No consumers need state-change events.
+  #checkov:skip=CKV_AWS_144:Single-region project; versioning covers accidental deletion and corruption.
+  #checkov:skip=CKV_AWS_145:AES256 server-side encryption plus an HTTPS-only policy; see ADR 0001.
+  #checkov:skip=CKV_AWS_18:Access logging would need a second bucket; CloudTrail records state access.
   bucket = local.state_bucket_name
 
   lifecycle {

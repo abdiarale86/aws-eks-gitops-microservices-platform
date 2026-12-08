@@ -8,7 +8,40 @@ az_count = 2
 enable_nat_gateway = true
 single_nat_gateway = true
 
-cluster_name = "gitops-dev-eks"
+cluster_name       = "gitops-dev-eks"
+kubernetes_version = "1.35"
+
+# The public API endpoint only accepts these addresses.
+# Find yours with: curl -s https://checkip.amazonaws.com
+endpoint_public_access = true
+public_access_cidrs    = ["203.0.113.10/32"]
+
+# 3 x t3.large: room for Online Boutique, Argo CD, Kyverno and Prometheus.
+node_instance_types = ["t3.large"]
+node_capacity_type  = "ON_DEMAND"
+node_min_size       = 2
+node_desired_size   = 3
+node_max_size       = 4
+
+# Your IAM user or role. Find it with: aws sts get-caller-identity --query Arn
+admin_principal_arn = "arn:aws:iam::123456789012:user/your-user"
+
+github_repository           = "abdiarale86/aws-eks-gitops-microservices-platform"
+create_github_oidc_provider = true
+
+application_services = [
+  "adservice",
+  "cartservice",
+  "checkoutservice",
+  "currencyservice",
+  "emailservice",
+  "frontend",
+  "loadgenerator",
+  "paymentservice",
+  "productcatalogservice",
+  "recommendationservice",
+  "shippingservice",
+]
 
 tags = {
   Owner      = "Abdi"

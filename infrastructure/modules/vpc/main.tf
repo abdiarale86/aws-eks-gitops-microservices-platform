@@ -1,4 +1,5 @@
 data "aws_availability_zones" "available" {
+  #checkov:skip=CKV_AWS_394:Zones are sliced to az_count in a stable order and the precondition on aws_vpc checks there are enough; new AZs do not change the selection.
   state = "available"
 }
 
@@ -84,7 +85,7 @@ resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.this.id
   availability_zone       = each.key
   cidr_block              = cidrsubnet(var.vpc_cidr, 4, each.value)
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false # only the ALB and NAT gateways live here, and neither needs it
 
   tags = merge(
     local.common_tags,
@@ -203,4 +204,100 @@ resource "aws_route_table_association" "private" {
 
   subnet_id      = each.value.id
   route_table_id = aws_route_table.private[each.key].id
+}
+
+################################################################################
+# Default security group
+#
+# AWS creates a default security group in every VPC that allows all traffic
+# between its members. Taking ownership of it with no rules means anything
+# accidentally launched without a security group gets no network access.
+################################################################################
+
+resource "aws_default_security_group" "this" {
+  vpc_id = aws_vpc.this.id
+
+  tags = merge(
+    local.common_tags,
+    {
+      Name = "${local.name_prefix}-default-deny"
+    }
+  )
+}
+
+################################################################################
+# VPC flow logs
+################################################################################
+
+resource "aws_cloudwatch_log_group" "flow_logs" {
+  #checkov:skip=CKV_AWS_158:Flow logs use the CloudWatch default encryption; a dedicated KMS key per VPC is not justified for dev.
+  #checkov:skip=CKV_AWS_338:Retention is a per-environment cost decision (var.flow_log_retention_in_days).
+  count = var.enable_flow_logs ? 1 : 0
+
+  name              = "/aws/vpc/${local.name_prefix}/flow-logs"
+  retention_in_days = var.flow_log_retention_in_days
+
+  tags = local.common_tags
+}
+
+data "aws_iam_policy_document" "flow_logs_assume_role" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["vpc-flow-logs.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "flow_logs" {
+  count = var.enable_flow_logs ? 1 : 0
+
+  name               = "${local.name_prefix}-vpc-flow-logs"
+  assume_role_policy = data.aws_iam_policy_document.flow_logs_assume_role.json
+
+  tags = local.common_tags
+}
+
+data "aws_iam_policy_document" "flow_logs" {
+  count = var.enable_flow_logs ? 1 : 0
+
+  statement {
+    effect = "Allow"
+
+    actions = [
+      "logs:CreateLogStream",
+      "logs:DescribeLogStreams",
+      "logs:PutLogEvents",
+    ]
+
+    resources = ["${aws_cloudwatch_log_group.flow_logs[0].arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "flow_logs" {
+  count = var.enable_flow_logs ? 1 : 0
+
+  name   = "write-flow-logs"
+  role   = aws_iam_role.flow_logs[0].id
+  policy = data.aws_iam_policy_document.flow_logs[0].json
+}
+
+resource "aws_flow_log" "this" {
+  count = var.enable_flow_logs ? 1 : 0
+
+  vpc_id               = aws_vpc.this.id
+  traffic_type         = var.flow_log_traffic_type
+  log_destination_type = "cloud-watch-logs"
+  log_destination      = aws_cloudwatch_log_group.flow_logs[0].arn
+  iam_role_arn         = aws_iam_role.flow_logs[0].arn
+
+  tags = merge(
+    local.common_tags,
+    {
+      Name = "${local.name_prefix}-flow-logs"
+    }
+  )
 }

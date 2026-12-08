@@ -69,6 +69,29 @@ variable "cluster_name" {
   }
 }
 
+variable "enable_flow_logs" {
+  description = "Whether to send VPC flow logs to CloudWatch Logs."
+  type        = bool
+  default     = true
+}
+
+variable "flow_log_traffic_type" {
+  description = "Traffic captured by flow logs: ACCEPT, REJECT or ALL. REJECT keeps volume (and cost) low while still showing blocked connections."
+  type        = string
+  default     = "REJECT"
+
+  validation {
+    condition     = contains(["ACCEPT", "REJECT", "ALL"], var.flow_log_traffic_type)
+    error_message = "flow_log_traffic_type must be ACCEPT, REJECT or ALL."
+  }
+}
+
+variable "flow_log_retention_in_days" {
+  description = "Retention period for VPC flow logs."
+  type        = number
+  default     = 14
+}
+
 variable "tags" {
   description = "Additional tags to apply to resources created by the VPC module."
   type        = map(string)

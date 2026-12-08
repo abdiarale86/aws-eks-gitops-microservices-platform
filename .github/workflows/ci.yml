@@ -118,11 +118,11 @@ jobs:
         run: |
           helm template online-boutique helm/online-boutique -f helm/online-boutique/ci/test-values.yaml -n online-boutique \
             | kubeconform -strict -summary -kubernetes-version 1.35.0
-          cat gitops/applications/dev/*.yaml gitops/bootstrap/root-dev.yaml \
-              gitops/platform/storage/*.yaml gitops/platform/observability/rules/*.yaml \
-            | kubeconform -strict -summary -kubernetes-version 1.35.0 \
-                -schema-location default \
-                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          kubeconform -strict -summary -kubernetes-version 1.35.0 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            gitops/applications/dev/*.yaml gitops/bootstrap/root-dev.yaml \
+            gitops/platform/storage/*.yaml gitops/platform/observability/rules/*.yaml
 
       - name: Policy tests
         run: make policy-test

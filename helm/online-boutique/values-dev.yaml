@@ -34,4 +34,4 @@ services:
     image: { digest: "" }
 
 redis:
-  image: { digest: "" }
+  image: { digest: "sha256:35d76972b90b39ed3ed27218e5ddc976f1354e0232a5753a2e1e394c9785659b" }

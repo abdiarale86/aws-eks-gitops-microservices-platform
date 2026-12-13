@@ -13,7 +13,7 @@ flowchart TB
     end
     subgraph private["Private subnets"]
       subgraph eks["EKS cluster gitops-dev-eks"]
-        nodes["Managed node group<br/>3 × t3.large · IMDSv2 hop limit 1 · encrypted gp3"]
+        nodes["Managed node group<br/>3 × m7i-flex.large · IMDSv2 hop limit 1 · encrypted gp3"]
       end
     end
   end

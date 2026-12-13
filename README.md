@@ -82,7 +82,7 @@ src/, protos/                  Online Boutique source (Google, Apache 2.0)
 ## Deploy it
 
 **Cost:** roughly **US$0.45 per hour (~$11 per day)** in `ca-central-1`: the
-EKS control plane, 3 × t3.large, a NAT gateway and an ALB. Destroy it when
+EKS control plane, 3 × m7i-flex.large, a NAT gateway and an ALB. Destroy it when
 you're not using it.
 
 **Prerequisites:** AWS CLI (logged in), Terraform ≥ 1.15, kubectl, Helm.

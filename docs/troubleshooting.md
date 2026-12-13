@@ -49,3 +49,12 @@ Set `public_access_cidrs = ["<your ip>/32"]` in `terraform.tfvars`
 ### `kubectl` gets `Unauthorized` after the cluster is created
 Your IAM identity must match `admin_principal_arn`. Terraform deliberately
 does not give the creating identity hidden admin rights.
+
+### Node group stuck in `CREATING`, no EC2 instances
+Check the Auto Scaling group's activity history:
+```bash
+aws autoscaling describe-scaling-activities --auto-scaling-group-name <eks-...> --max-items 3
+```
+`The specified instance type is not eligible for Free Tier` means the AWS
+account is on the Free plan. Use a free-tier eligible type such as
+`m7i-flex.large` (the default), or upgrade the account to a paid plan.

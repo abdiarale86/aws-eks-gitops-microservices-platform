@@ -9,29 +9,29 @@ networkPolicies:
 loadgenerator:
   enabled: true
   users: 5
-  image: { digest: "" }
+  image: { digest: "sha256:3bebb9c84079e7899463f29243ad350f64bd6a8adf4fd4f007ccc44cd48daf58" }
 
 services:
   frontend:
-    image: { digest: "" }
+    image: { digest: "sha256:1bff00f8b48b0ee464ca2a37783162a7c5cc9d34dd602ca2e9169dc0754f17b1" }
   adservice:
-    image: { digest: "" }
+    image: { digest: "sha256:ebeab251f354d679184b1f54de0f4062673341f0a0fa624042ceba19f572da0d" }
   cartservice:
-    image: { digest: "" }
+    image: { digest: "sha256:c7d719edc925c9b31eae52390db200bbaa275aa328729da5fdbe08c93ad3132e" }
   checkoutservice:
-    image: { digest: "" }
+    image: { digest: "sha256:d7d6542384197981e1e110ba120fd28c745c7d06745a034da5b73be3296841ec" }
   currencyservice:
-    image: { digest: "" }
+    image: { digest: "sha256:bd8d733f4bc508ea679d529e1a4bd7fe18839aa647503d01242754b9f630d2d2" }
   emailservice:
-    image: { digest: "" }
+    image: { digest: "sha256:c6bf4aa85660bac44ee11295b320405a09aac1b2b1507be2a909f5f4363f982d" }
   paymentservice:
-    image: { digest: "" }
+    image: { digest: "sha256:06a834524c26204f90df69c55d2e50fff98d39f0e44235e121e402076dcd8b7a" }
   productcatalogservice:
-    image: { digest: "" }
+    image: { digest: "sha256:95e7e5da4475058525dc4b29e41b61117a983359ca7837ca38e621f58cf95302" }
   recommendationservice:
-    image: { digest: "" }
+    image: { digest: "sha256:177376e3e6a567bb70255753822dc7ff37078cead3a2ecf7fceb5ff4f584be6e" }
   shippingservice:
-    image: { digest: "" }
+    image: { digest: "sha256:7807fce5e5f86c288cb7795d066af7cb696cf83eea97030476b596c34933608e" }
 
 redis:
   image: { digest: "sha256:35d76972b90b39ed3ed27218e5ddc976f1354e0232a5753a2e1e394c9785659b" }

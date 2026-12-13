@@ -35,13 +35,17 @@ FROM base
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-RUN apk update \
-    && apk add --no-cache libstdc++ \
-    && rm -rf /var/cache/apk/*
+# platform patch: pull in Alpine security fixes released after the base image.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache libstdc++
 
 WORKDIR /loadgen
 
 COPY --from=builder /install /usr/local
+
+# platform patch: pip is not needed at runtime, and its vendored certifi,
+# urllib3 and setuptools carry known CVEs. Remove it from the final image.
+RUN python -m pip uninstall --yes pip setuptools
 
 # Add application code.
 COPY locustfile.py .

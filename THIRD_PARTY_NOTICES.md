@@ -9,8 +9,10 @@ Source repository used for this project:
 
 https://github.com/laxmikantagiri/Production-Grade_GitOps-Driven_Microservices-Demo
 
-Imported commit:
-
+Imported commit: `d2e4dbd` of https://github.com/GoogleCloudPlatform/microservices-demo
+(`main`, 2026-12-11). `src/` was re-synced from Google's upstream to pick up
+patched dependencies and base images after the Trivy gate blocked the earlier
+import for fixable CRITICAL vulnerabilities.
 
 
 The imported application code is licensed under the Apache License 2.0.

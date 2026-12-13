@@ -155,7 +155,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write # commit new digests to main
+      contents: write       # push the release branch
+      pull-requests: write  # open and merge the release PR (main requires PRs)
     concurrency:
       group: promote-dev
       cancel-in-progress: false
@@ -170,5 +171,7 @@ jobs:
           path: digests
           merge-multiple: true
 
-      - name: Commit digests for Argo CD
+      - name: Release digests to dev (PR, merged automatically)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/ci/promote.sh digests

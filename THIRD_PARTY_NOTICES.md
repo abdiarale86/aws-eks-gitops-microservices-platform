@@ -9,8 +9,9 @@ Source repository used for this project:
 
 https://github.com/laxmikantagiri/Production-Grade_GitOps-Driven_Microservices-Demo
 
-Imported commit:
-
+Imported commit: `d2e4dbd` (upstream `main`, 2026-12-11), synced to pick up
+patched dependencies and base images after the Trivy gate blocked the earlier
+import for fixable CRITICAL vulnerabilities.
 
 
 The imported application code is licensed under the Apache License 2.0.

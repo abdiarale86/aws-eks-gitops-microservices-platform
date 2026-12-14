@@ -4,7 +4,7 @@ metadata:
   name: platform-aws-load-balancer-controller
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "-4"
+    argocd.argoproj.io/sync-wave: "-5"
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -23,6 +23,24 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
+  # The chart generates a new self-signed webhook certificate every time it is
+  # rendered, and Argo CD renders on every sync. Without this, the CA in the
+  # webhook configurations and the certificate the controller serves drift
+  # apart, and every Service creation in the cluster fails with
+  # "x509: certificate signed by unknown authority".
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      name: aws-load-balancer-webhook
+      jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      name: aws-load-balancer-webhook
+      jqPathExpressions: [".webhooks[]?.clientConfig.caBundle"]
+    - group: ""
+      kind: Secret
+      name: aws-load-balancer-tls
+      jsonPointers: ["/data"]
   syncPolicy:
     automated:
       prune: true
@@ -30,6 +48,7 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
     retry:
       limit: 5
       backoff: { duration: 20s, factor: 2, maxDuration: 5m }

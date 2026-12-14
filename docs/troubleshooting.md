@@ -58,3 +58,15 @@ aws autoscaling describe-scaling-activities --auto-scaling-group-name <eks-...> 
 `The specified instance type is not eligible for Free Tier` means the AWS
 account is on the Free plan. Use a free-tier eligible type such as
 `m7i-flex.large` (the default), or upgrade the account to a paid plan.
+
+### Services fail with `failed calling webhook "mservice.elbv2.k8s.aws"` / `x509: certificate signed by unknown authority`
+The Load Balancer Controller chart generates a new webhook certificate on
+every render. The Argo CD Application ignores those fields
+(`ignoreDifferences` + `RespectIgnoreDifferences`), but if the pair ever gets
+out of step, reset it once:
+```bash
+kubectl -n kube-system delete secret aws-load-balancer-tls
+kubectl delete mutatingwebhookconfiguration,validatingwebhookconfiguration aws-load-balancer-webhook
+# let Argo CD recreate both from one render, then reload the controller:
+kubectl -n kube-system rollout restart deploy/aws-load-balancer-controller
+```

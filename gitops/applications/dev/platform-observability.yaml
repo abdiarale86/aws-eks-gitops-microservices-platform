@@ -26,6 +26,14 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
+  # The Grafana chart generates a random admin password on every render, and
+  # Argo CD renders on every sync. Grafana keeps the first password in its
+  # database, so without this the Secret drifts and the login stops working.
+  ignoreDifferences:
+    - group: ""
+      kind: Secret
+      name: kube-prometheus-stack-grafana
+      jsonPointers: ["/data/admin-password"]
   syncPolicy:
     automated:
       prune: true
@@ -33,6 +41,7 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
     retry:
       limit: 5
       backoff: { duration: 20s, factor: 2, maxDuration: 5m }

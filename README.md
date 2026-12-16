@@ -47,6 +47,27 @@ flowchart LR
 | **Data** | KMS envelope encryption for Secrets and control-plane logs · encrypted gp3 volumes · versioned, HTTPS-only Terraform state |
 | **Operations** | Argo CD app-of-apps with sync waves · HPA + PDB · Prometheus, Grafana, Alertmanager with platform-specific alerts · rollback = `git revert` |
 
+## Proof it works
+
+Deployed to a real AWS account, then torn down. Full write-up with the
+problems hit along the way: [abdiarale.com/projects/eks-gitops-platform](https://abdiarale.com/projects/eks-gitops-platform).
+
+**Admission control.** A Docker Hub image, an unsigned image from our own ECR, and a signed image running as root are all rejected:
+
+![Kyverno rejecting three bad workloads](docs/images/admission.png)
+
+**The Trivy gate.** It blocked redis 7.4.6 (6 fixable CRITICAL CVEs) and 10 of 11 upstream images until they were patched:
+
+![Trivy blocking redis 7.4.6-alpine](docs/images/trivy.png)
+
+| Argo CD: 8 apps Healthy + Synced | The app, from ALB to every service |
+| --- | --- |
+| ![Argo CD applications](docs/images/argocd-apps.jpg) | ![Argo CD resource tree](docs/images/argocd-tree.jpg) |
+| **Build: 11 services signed and released** | **Grafana: per-pod CPU and memory** |
+| ![GitHub Actions build](docs/images/github-build.jpg) | ![Grafana dashboard](docs/images/grafana.jpg) |
+
+![Online Boutique running on EKS](docs/images/shop-live.jpg)
+
 ## Key decisions
 
 | Decision | Why | ADR |
